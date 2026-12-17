@@ -2,7 +2,9 @@
 
 # 🎬 ClipPlan
 
-**Budget-Aware Multimodal Video Query Processing**
+**ClipPlan: Budget-Aware Cross-Modal Query Planning over Large Video Collections**
+
+PACMMOD Vol. 5, No. 1 (SIGMOD 2027) · [DOI: 10.1145/3875361](https://doi.org/10.1145/3875361)
 
 Retrieve and globally rank temporal clips from large video corpora under a shared multimodal token budget.
 
@@ -63,7 +65,7 @@ Download the default router and CLIP checkpoints:
 bash scripts/download_models.sh
 ```
 
-Set `DOWNLOAD_OPTIONAL_MODELS=1` to also download the optional BLIP-2 and SAM2 checkpoints. See [models/README.md](models/README.md) for the expected paths. A local ERNIE checkpoint is not required because scoring uses Qianfan.
+Set `DOWNLOAD_OPTIONAL_MODELS=1` to also download the optional checkpoints, including SAM2 for entity regions. See [models/README.md](models/README.md) for the expected paths. A local ERNIE checkpoint is not required because scoring uses Qianfan.
 
 ## 🗂️ Data layout
 
@@ -111,7 +113,7 @@ python -m clipplan.data.extract_frames \
 
 ## 🔎 Candidate retrieval
 
-Entity proposals are generated offline. The accepted SAM2 proposal schemas are documented in `clipplan.retrieval.proposals.EntityProposalStore`. Boxes below 0.5% or above 80% of frame area are discarded, and at most eight regions are retained per frame. The included action index uses mean-pooled CLIP frame windows as a portable temporal approximation; reproducing the paper exactly requires replacing that encoder with the experiment's pretrained CLIP4Clip-style checkpoint.
+Entity proposals are generated offline. The accepted SAM2 proposal schemas are documented in `clipplan.retrieval.proposals.EntityProposalStore`. Very small and near-full-frame regions are discarded, and at most eight regions are retained per frame. The included action index uses mean-pooled CLIP frame windows as a portable temporal approximation; reproducing the paper exactly requires replacing that encoder with the experiment's pretrained CLIP4Clip-style checkpoint.
 
 Build the three HNSW indices:
 
@@ -145,23 +147,21 @@ The default endpoint is `https://qianfan.baidubce.com/v2/chat/completions`, and 
 
 ## 🧠 Router training
 
-The training entry point consumes [configs/router_train.yaml](configs/router_train.yaml) directly. The configuration separates constants stated in the paper from explicit implementation defaults needed to run training:
+The training entry point consumes [configs/router_train.yaml](configs/router_train.yaml) directly. The table lists the settings stated in the paper; other values in the configuration are implementation defaults needed to run training:
 
-| Setting | Value | Source |
-|---|---:|---|
-| Actor | Qwen3-VL-2B-Instruct | Paper |
-| Actions | DROP, TEXT, VISUAL | Paper |
-| Training queries | 500 TVR-Ranking validation queries | Paper |
-| Candidate pool | Query-dependent `H_q`, at most 20 videos | Paper |
-| Global online budget | 40% of Full-Visual input tokens | Paper |
-| Optimizer | AdamW | Paper |
-| Actor learning rate | 1e-5 | Paper |
-| Critic learning rate | 1e-4 | Implementation default |
-| Critic | 22 -> 128 -> 128 -> 3, SiLU | Implementation default |
-| PPO clipping epsilon | 0.2 | Paper |
-| Counterfactual selection rate | 0.12 | Paper |
-| Continuations per feasible action | 1 | Paper |
-| Training steps | 1000 | Paper |
+| Setting | Value |
+|---|---:|
+| Actor | Qwen3-VL-2B-Instruct |
+| Actions | DROP, TEXT, VISUAL |
+| Training queries | 500 TVR-Ranking validation queries |
+| Candidate pool | Query-dependent `H_q`, at most 20 videos |
+| Global online budget | 40% of Full-Visual input tokens |
+| Optimizer | AdamW |
+| Actor learning rate | 1e-5 |
+| PPO clipping epsilon | 0.2 |
+| Counterfactual selection rate | 0.12 |
+| Continuations per feasible action | 1 |
+| Training steps | 1000 |
 
 Start single-process training:
 
@@ -201,15 +201,30 @@ ANNOTATIONS=data/qvh/annotations/test.json \
 bash scripts/evaluate.sh
 ```
 
-Use `--k 5` or `--k 20` to reproduce NDCG@5 and NDCG@20 reported in the appendix.
+Use `--k 5` or `--k 20` to reproduce the NDCG@5 and NDCG@20 results reported in the paper.
 
 ## 📁 Repository scope
 
-The repository deliberately excludes historical two-action GRPO experiments, unrelated task code, complete LlamaFactory or verl source trees, internal service endpoints, and system-specific launch scripts. The released training path is the three-action counterfactual PPO method used by ClipPlan.
+The repository excludes internal service endpoints and system-specific launch scripts. The released training path is the three-action counterfactual PPO method described in the paper.
 
 ## 🔐 Security
 
 Never commit `.env`, API credentials, Qianfan access tokens, model checkpoints, datasets, caches, or experiment outputs. The provided `.gitignore` excludes their standard locations. Revoke and rotate a credential immediately if it is ever committed or shared outside its intended environment.
+
+## 📝 Citation
+
+```bibtex
+@article{deng2027clipplan,
+  author  = {Yuhao Deng and Jiacheng Wang and Kun He and Feicheng Li and Ying Nie and Daiting Shi and Lianpeng Qiao and Ye Yuan and Chengliang Chai},
+  title   = {ClipPlan: Budget-Aware Cross-Modal Query Planning over Large Video Collections},
+  journal = {Proc. ACM Manag. Data},
+  volume  = {5},
+  number  = {1},
+  articleno = {9},
+  year    = {2027},
+  doi     = {10.1145/3875361}
+}
+```
 
 ## 📄 License
 
